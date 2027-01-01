@@ -15,6 +15,21 @@ A synthetic receipt lists coffee for R$ 18,90 and rice for R$ 12,00, with a R$ 2
 
 An identical upload reuses the same retained receipt for its owner. A second photograph of the same purchase prompts a review. Two genuine purchases can share the same merchant, date and amount.
 
+## Validate the API contract
+
+Read the [OpenAPI specification](contracts/openapi.yaml) and [request and replay rules](contracts/API%20Contracts.md). The current checks cover the document, owner and processor boundaries, synthetic examples and rejected payloads. They run without a server.
+
+From the repository root in PowerShell with Python 3.14, run
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r contracts/requirements.txt
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m unittest discover -s contracts -v
+```
+
+On Linux and macOS, use `.venv/bin/python` after creating the environment. [GitHub Actions](.github/workflows/contract.yml) runs the same checks on pull requests and pushes to main.
+
 ## Planned architecture
 
 | Component | Responsibility |
