@@ -1,0 +1,1244 @@
+openapi: 3.1.1
+info:
+  title: ReceiptFlow API
+  version: 1.0.0-draft.1
+  description: >
+    Proposed synthetic-data MVP. Use HTTPS and authenticated requests.
+    All responses include Cache-Control no-store and X-Request-Id.
+    See API Contracts.md for replay, lifecycle and consistency rules.
+servers:
+  - url: /api/v1
+tags:
+  - name: Receipts
+  - name: Review
+  - name: Rules
+  - name: Reports
+  - name: Jobs
+  - name: Provider
+paths:
+  /receipts:
+    post:
+      operationId: submitReceipt
+      tags: [Receipts]
+      summary: Submit one raw synthetic file of 1 to 4000000 bytes or reuse an exact match
+      security: [{OwnerBearer: []}]
+      requestBody:
+        required: true
+        content:
+          image/jpeg: {}
+          image/png: {}
+          application/pdf: {}
+      responses:
+        '200':
+          description: Existing record. No new work.
+          headers:
+            Location: {description: Relative receipt URI, required: true, schema: {type: string, format: uri-reference}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Tracking'}
+        '202':
+          description: Durably accepted for processing.
+          headers:
+            Location: {description: Relative receipt URI, required: true, schema: {type: string, format: uri-reference}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Tracking'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '413': {$ref: '#/components/responses/Error413'}
+        '415': {$ref: '#/components/responses/Error415'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /receipts/search:
+    post:
+      operationId: searchReceipts
+      tags: [Receipts]
+      summary: Search history including pending and undated records
+      security: [{OwnerBearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/HistoryQuery'}
+      responses:
+        '200':
+          description: Successful operation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HistoryPage'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '413': {$ref: '#/components/responses/Error413'}
+        '415': {$ref: '#/components/responses/Error415'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /receipts/{receiptId}:
+    get:
+      operationId: getReceipt
+      tags: [Receipts]
+      summary: Read status, evidence, review, posting and deletion impact
+      security: [{OwnerBearer: []}]
+      parameters:
+        - $ref: '#/components/parameters/ReceiptId'
+      responses:
+        '200':
+          description: Successful operation.
+          headers:
+            ETag: {description: Strong view validator, required: true, schema: {$ref: '#/components/schemas/Tag'}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Receipt'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+    patch:
+      operationId: editReceipt
+      tags: [Review]
+      summary: Apply one draft or correction action without posting
+      security: [{OwnerBearer: []}]
+      parameters:
+        - $ref: '#/components/parameters/ReceiptId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Edit'}
+      responses:
+        '200':
+          description: Successful operation.
+          headers:
+            ETag: {description: Strong view validator, required: true, schema: {$ref: '#/components/schemas/Tag'}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Receipt'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '412': {$ref: '#/components/responses/Error412'}
+        '413': {$ref: '#/components/responses/Error413'}
+        '415': {$ref: '#/components/responses/Error415'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '428': {$ref: '#/components/responses/Error428'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+    delete:
+      operationId: deleteReceipt
+      tags: [Receipts]
+      summary: Revoke access and retire the posting after impact review
+      security: [{OwnerBearer: []}]
+      parameters:
+        - $ref: '#/components/parameters/ReceiptId'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: Applied. No response body.
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '412': {$ref: '#/components/responses/Error412'}
+        '428': {$ref: '#/components/responses/Error428'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /receipts/{receiptId}/source:
+    get:
+      operationId: downloadSource
+      tags: [Receipts]
+      summary: Return validated bytes for authorized viewing or download
+      security: [{OwnerBearer: []}]
+      parameters:
+        - $ref: '#/components/parameters/ReceiptId'
+      responses:
+        '200':
+          $ref: '#/components/responses/Source'
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '410': {$ref: '#/components/responses/Error410'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /receipts/{receiptId}/confirmations:
+    post:
+      operationId: confirmReview
+      tags: [Review]
+      summary: Post a reviewed version once or acknowledge a replay
+      security: [{OwnerBearer: []}]
+      parameters:
+        - $ref: '#/components/parameters/ReceiptId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Confirmation'}
+      responses:
+        '200':
+          description: Successful operation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConfirmationResult'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '413': {$ref: '#/components/responses/Error413'}
+        '415': {$ref: '#/components/responses/Error415'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /receipts/{receiptId}/retries:
+    post:
+      operationId: retryReceipt
+      tags: [Receipts]
+      summary: Start at most one successor of an eligible failed generation
+      security: [{OwnerBearer: []}]
+      parameters:
+        - $ref: '#/components/parameters/ReceiptId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Retry'}
+      responses:
+        '200':
+          description: Existing record. No new work.
+          headers:
+            Location: {description: Relative receipt URI, required: true, schema: {type: string, format: uri-reference}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Tracking'}
+        '202':
+          description: Durably accepted for processing.
+          headers:
+            Location: {description: Relative receipt URI, required: true, schema: {type: string, format: uri-reference}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Tracking'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '410': {$ref: '#/components/responses/Error410'}
+        '413': {$ref: '#/components/responses/Error413'}
+        '415': {$ref: '#/components/responses/Error415'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /category-rules:
+    get:
+      operationId: getRules
+      tags: [Rules]
+      summary: List ordered rules for this owner
+      security: [{OwnerBearer: []}]
+      responses:
+        '200':
+          description: Successful operation.
+          headers:
+            ETag: {description: Strong view validator, required: true, schema: {$ref: '#/components/schemas/Tag'}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Rules'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+    patch:
+      operationId: editRules
+      tags: [Rules]
+      summary: Create, change, disable, reorder or remove one rule
+      security: [{OwnerBearer: []}]
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RuleEdit'}
+      responses:
+        '200':
+          description: Successful operation.
+          headers:
+            ETag: {description: Strong view validator, required: true, schema: {$ref: '#/components/schemas/Tag'}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Rules'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '412': {$ref: '#/components/responses/Error412'}
+        '413': {$ref: '#/components/responses/Error413'}
+        '415': {$ref: '#/components/responses/Error415'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '428': {$ref: '#/components/responses/Error428'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /spending/summary:
+    post:
+      operationId: summarizeSpending
+      tags: [Reports]
+      summary: Calculate totals by category and day for the selected period
+      security: [{OwnerBearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SummaryQuery'}
+      responses:
+        '200':
+          description: Successful operation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Summary'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '413': {$ref: '#/components/responses/Error413'}
+        '415': {$ref: '#/components/responses/Error415'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /spending/entries:
+    post:
+      operationId: listEntries
+      tags: [Reports]
+      summary: Read one page of the postings behind a summary
+      security: [{OwnerBearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EntryQuery'}
+      responses:
+        '200':
+          description: Successful operation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EntryPage'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '413': {$ref: '#/components/responses/Error413'}
+        '415': {$ref: '#/components/responses/Error415'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /spending/export:
+    post:
+      operationId: exportSpending
+      tags: [Reports]
+      summary: Download all matching confirmed postings as CSV
+      security: [{OwnerBearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExportQuery'}
+      responses:
+        '200':
+          $ref: '#/components/responses/CSV'
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '413': {$ref: '#/components/responses/Error413'}
+        '415': {$ref: '#/components/responses/Error415'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /internal/jobs/claim:
+    post:
+      operationId: claimJob
+      tags: [Jobs]
+      summary: Claim one current dispatch or ignore stale work
+      security: [{ProcessorBearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Dispatch'}
+      responses:
+        '200':
+          description: Successful operation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Lease'}
+        '204':
+          description: Applied. No response body.
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '413': {$ref: '#/components/responses/Error413'}
+        '415': {$ref: '#/components/responses/Error415'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /internal/jobs/renew:
+    post:
+      operationId: renewClaim
+      tags: [Jobs]
+      summary: Renew a live lease
+      security: [{ProcessorBearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Claim'}
+      responses:
+        '200':
+          description: Successful operation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Lease'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '413': {$ref: '#/components/responses/Error413'}
+        '415': {$ref: '#/components/responses/Error415'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /internal/jobs/source:
+    post:
+      operationId: readJobSource
+      tags: [Jobs]
+      summary: Read isolated parser input for the current claim
+      security: [{ProcessorBearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Claim'}
+      responses:
+        '200':
+          $ref: '#/components/responses/Source'
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '413': {$ref: '#/components/responses/Error413'}
+        '415': {$ref: '#/components/responses/Error415'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /internal/jobs/complete:
+    post:
+      operationId: completeJob
+      tags: [Jobs]
+      summary: Submit validated evidence and a proposed draft
+      security: [{ProcessorBearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Proposal'}
+      responses:
+        '204':
+          description: Applied. No response body.
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '413': {$ref: '#/components/responses/Error413'}
+        '415': {$ref: '#/components/responses/Error415'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /internal/jobs/fail:
+    post:
+      operationId: failJob
+      tags: [Jobs]
+      summary: Report an error for server-side disposition
+      security: [{ProcessorBearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Failure'}
+      responses:
+        '204':
+          description: Applied. No response body.
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '413': {$ref: '#/components/responses/Error413'}
+        '415': {$ref: '#/components/responses/Error415'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /internal/provider/permits:
+    post:
+      operationId: requestPermit
+      tags: [Provider]
+      summary: Request permission for one external call
+      security: [{ProcessorBearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PermitRequest'}
+      responses:
+        '200':
+          description: Successful operation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Permit'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '413': {$ref: '#/components/responses/Error413'}
+        '415': {$ref: '#/components/responses/Error415'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /internal/provider/observations:
+    post:
+      operationId: recordObservation
+      tags: [Provider]
+      summary: Record the outcome of a permitted call
+      security: [{ProcessorBearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Observation'}
+      responses:
+        '204':
+          description: Applied. No response body.
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '413': {$ref: '#/components/responses/Error413'}
+        '415': {$ref: '#/components/responses/Error415'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+components:
+  securitySchemes:
+    OwnerBearer:
+      type: http
+      scheme: bearer
+      description: Eligible delegated owner with Receipts.Access.
+    ProcessorBearer:
+      type: http
+      scheme: bearer
+      description: Expected processor application with Jobs.Process.
+  parameters:
+    ReceiptId:
+      in: path
+      name: receiptId
+      required: true
+      schema: {$ref: '#/components/schemas/Id'}
+    IfMatch:
+      in: header
+      name: If-Match
+      description: One current strong ETag. No wildcard, weak form or list.
+      required: true
+      schema: {$ref: '#/components/schemas/Tag'}
+  responses:
+    Source:
+      description: Raw document. Only Processor can read quarantined input.
+      headers:
+        Content-Disposition: {required: true, description: Fixed attachment name, schema: {type: string}}
+        X-Content-Type-Options: {required: true, description: Disable sniffing, schema: {const: nosniff}}
+      content:
+        image/jpeg: {}
+        image/png: {}
+        application/pdf: {}
+    CSV:
+      description: Complete UTF-8 CSV with a header even for empty results.
+      headers:
+        Content-Disposition: {required: true, description: Fixed name, schema: {const: 'attachment; filename="receiptflow.csv"'}}
+        X-Row-Count: {required: true, description: Data row count, schema: {type: integer, minimum: 0}}
+        X-Total-Cents: {required: true, description: Exact amount, schema: {$ref: '#/components/schemas/Cents'}}
+      content:
+        text/csv: {schema: {type: string}}
+    Error400:
+      description: Malformed request or unexpected field.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Error401:
+      description: Missing, invalid or expired authentication.
+      headers:
+        WWW-Authenticate: {required: true, description: Authentication challenge, schema: {const: Bearer}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Error403:
+      description: Caller, scope or role denied.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Error404:
+      description: Resource not found.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Error409:
+      description: Invalid transition, changed selection or stale decision.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Error410:
+      description: Source expired on a visible receipt.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Error412:
+      description: Stale validator.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Error413:
+      description: Payload too large.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Error415:
+      description: Unsupported media type.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Error422:
+      description: Domain or input validation failed.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Error428:
+      description: Strong If-Match required.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Error429:
+      description: Rate limited.
+      headers:
+        Retry-After: {required: true, description: Delay in seconds, schema: {type: integer, minimum: 1}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Error500:
+      description: Unexpected failure. Reconcile state.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Error503:
+      description: Service unavailable. Reconcile uncertain writes.
+      headers:
+        Retry-After: {required: true, description: Delay in seconds, schema: {type: integer, minimum: 1}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+    Id: {type: string, pattern: '^[0-9a-f]{32}$'}
+    Tag: {type: string, pattern: '^"[a-zA-Z0-9_-]{16,128}"$'}
+    Revision: {type: string, pattern: '^[0-9]{20}$'}
+    Cents: {type: string, pattern: '^(0|[1-9][0-9]{0,18})$'}
+    PositiveCents: {type: string, pattern: '^[1-9][0-9]{0,18}$'}
+    SignedCents: {type: string, pattern: '^(0|-?[1-9][0-9]{0,18})$'}
+    Decimal: {type: string, pattern: '^(0|[1-9][0-9]{0,11})(\.[0-9]{1,8})?$'}
+    Date: {type: string, format: date}
+    Time: {type: string, format: date-time}
+    Fraction: {type: number, minimum: 0, maximum: 1}
+    Rotation: {type: integer, enum: [0, 90, 180, 270]}
+    State: {type: string, enum: [queued, processing, retryScheduled, needsReview, failed, investigationRequired, confirmed]}
+    Issue:
+      type: object
+      additionalProperties: false
+      required: [path, code]
+      properties:
+        path: {type: string, minLength: 1, maxLength: 180}
+        code: {type: string, minLength: 1, maxLength: 64}
+    Problem:
+      examples:
+        - {"type":"urn:receiptflow:staleView","title":"Reload the current receipt before saving.","status":412,"code":"staleView","requestId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+      type: object
+      additionalProperties: false
+      required: [type, title, status, code, requestId]
+      properties:
+        type: {type: string, minLength: 1, maxLength: 256}
+        title: {type: string, minLength: 1, maxLength: 240}
+        status: {type: integer, minimum: 400, maximum: 599}
+        code: {type: string, minLength: 1, maxLength: 64}
+        requestId: {$ref: '#/components/schemas/Id'}
+        issues: {type: array, items: {$ref: '#/components/schemas/Issue'}, maxItems: 50, minItems: 0}
+    Tracking:
+      examples:
+        - {"receiptId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","state":"queued","acceptedAt":"2027-01-18T12:00:00Z","sourceExpiresAt":"2027-01-19T12:00:00Z"}
+      type: object
+      additionalProperties: false
+      required: [receiptId, state, acceptedAt, sourceExpiresAt]
+      properties:
+        receiptId: {$ref: '#/components/schemas/Id'}
+        state: {$ref: '#/components/schemas/State'}
+        acceptedAt: {$ref: '#/components/schemas/Time'}
+        sourceExpiresAt: {$ref: '#/components/schemas/Time'}
+    Job:
+      type: object
+      additionalProperties: false
+      required: [generation, attempts, retryEligible, nextAction]
+      properties:
+        generation: {$ref: '#/components/schemas/Revision'}
+        attempts: {type: integer, minimum: 0, maximum: 5}
+        retryEligible: {type: boolean}
+        nextAttemptAt: {$ref: '#/components/schemas/Time'}
+        code: {type: string, minLength: 1, maxLength: 64}
+        nextAction: {type: string, enum: [wait, replace, retry, investigate, review, none]}
+    Line:
+      type: object
+      additionalProperties: false
+      required: [lineId, description, quantity, unitPrice, grossCents, discountCents, netCents, canceled]
+      properties:
+        lineId: {$ref: '#/components/schemas/Id'}
+        description: {oneOf: [{type: string, minLength: 1, maxLength: 240}, {type: 'null'}]}
+        quantity: {oneOf: [{$ref: '#/components/schemas/Decimal'}, {type: 'null'}]}
+        unitPrice: {oneOf: [{$ref: '#/components/schemas/Decimal'}, {type: 'null'}]}
+        grossCents: {oneOf: [{$ref: '#/components/schemas/Cents'}, {type: 'null'}]}
+        discountCents: {oneOf: [{$ref: '#/components/schemas/Cents'}, {type: 'null'}]}
+        netCents: {oneOf: [{$ref: '#/components/schemas/Cents'}, {type: 'null'}]}
+        canceled: {type: boolean}
+    Adjustment:
+      type: object
+      additionalProperties: false
+      required: [kind, amountCents, inLineTotals]
+      properties:
+        kind: {type: string, enum: [discount, charge]}
+        amountCents: {oneOf: [{$ref: '#/components/schemas/Cents'}, {type: 'null'}]}
+        inLineTotals: {oneOf: [{type: boolean}, {type: 'null'}]}
+    Purchase:
+      type: object
+      additionalProperties: false
+      required: [merchant, purchaseDate, amountCents, currency, lines, linesComplete, adjustments, paymentsCents, changeCents, paymentsComplete]
+      properties:
+        merchant: {oneOf: [{type: string, minLength: 1, maxLength: 240}, {type: 'null'}]}
+        purchaseDate: {oneOf: [{$ref: '#/components/schemas/Date'}, {type: 'null'}]}
+        amountCents: {oneOf: [{$ref: '#/components/schemas/Cents'}, {type: 'null'}]}
+        currency: {const: BRL}
+        lines: {type: array, items: {$ref: '#/components/schemas/Line'}, maxItems: 500, minItems: 0}
+        linesComplete: {type: boolean}
+        adjustments: {type: array, items: {$ref: '#/components/schemas/Adjustment'}, maxItems: 100, minItems: 0}
+        paymentsCents: {type: array, items: {oneOf: [{$ref: '#/components/schemas/Cents'}, {type: 'null'}]}, maxItems: 50, minItems: 0}
+        changeCents: {oneOf: [{$ref: '#/components/schemas/Cents'}, {type: 'null'}]}
+        paymentsComplete: {type: boolean}
+    Page:
+      type: object
+      additionalProperties: false
+      required: [number, width, height, rotation, method]
+      properties:
+        number: {type: integer, minimum: 1, maximum: 2}
+        width: {type: integer, minimum: 1, maximum: 25000000}
+        height: {type: integer, minimum: 1, maximum: 25000000}
+        rotation: {$ref: '#/components/schemas/Rotation'}
+        method: {type: string, enum: [embedded, tesseract, documentIntelligence, unreadable]}
+    Point:
+      type: object
+      additionalProperties: false
+      required: [x, y]
+      properties:
+        x: {$ref: '#/components/schemas/Fraction'}
+        y: {$ref: '#/components/schemas/Fraction'}
+    Candidate:
+      type: object
+      additionalProperties: false
+      required: [path, value, role, origin, page, confidence, polygon]
+      properties:
+        path: {type: string, minLength: 1, maxLength: 160}
+        value: {type: string, minLength: 1, maxLength: 512}
+        role: {type: string, enum: [field, total, subtotal, tendered, change, installment, tax, loyalty]}
+        origin: {type: string, enum: [embedded, ocr, reconstructed]}
+        page: {oneOf: [{type: integer, minimum: 1, maximum: 2}, {type: 'null'}]}
+        confidence: {oneOf: [{$ref: '#/components/schemas/Fraction'}, {type: 'null'}]}
+        polygon: {oneOf: [{type: array, items: {$ref: '#/components/schemas/Point'}, maxItems: 16, minItems: 3}, {type: 'null'}]}
+    Evidence:
+      type: object
+      additionalProperties: false
+      required: [pages, candidates]
+      properties:
+        pages: {type: array, items: {$ref: '#/components/schemas/Page'}, maxItems: 2, minItems: 1}
+        candidates: {type: array, items: {$ref: '#/components/schemas/Candidate'}, maxItems: 4000, minItems: 0}
+    Origin:
+      type: object
+      additionalProperties: false
+      required: [path, origin]
+      properties:
+        path: {type: string, minLength: 1, maxLength: 160}
+        origin: {type: string, enum: [unknown, embedded, ocr, reconstructed, manual, corrected]}
+        editedAt: {$ref: '#/components/schemas/Time'}
+    Check:
+      type: object
+      additionalProperties: false
+      required: [kind, result, expectedCents, actualCents, differenceCents]
+      properties:
+        kind: {type: string, enum: [lines, payments, unitPrice]}
+        lineId: {$ref: '#/components/schemas/Id'}
+        result: {type: string, enum: [balanced, mismatch, incomplete]}
+        expectedCents: {oneOf: [{$ref: '#/components/schemas/Cents'}, {type: 'null'}]}
+        actualCents: {oneOf: [{$ref: '#/components/schemas/Cents'}, {type: 'null'}]}
+        differenceCents: {oneOf: [{$ref: '#/components/schemas/SignedCents'}, {type: 'null'}]}
+    Warning:
+      type: object
+      additionalProperties: false
+      required: [warningId, kind, path, message, requiredAction]
+      properties:
+        warningId: {$ref: '#/components/schemas/Id'}
+        kind: {type: string, enum: [legibility, arithmetic, multiplePurchases, ambiguousDate, ambiguousAmount, missingField, unsupported, incomplete]}
+        path: {type: string, minLength: 1, maxLength: 160}
+        message: {type: string, minLength: 1, maxLength: 320}
+        requiredAction: {type: string, enum: [none, correct, keepWithReason, verifySinglePurchase, replace]}
+    KeepTotal:
+      type: object
+      additionalProperties: false
+      required: [action, warningId, reason]
+      properties:
+        action: {const: keepTotal}
+        warningId: {$ref: '#/components/schemas/Id'}
+        reason: {type: string, minLength: 1, maxLength: 320}
+    VerifySingle:
+      type: object
+      additionalProperties: false
+      required: [action, warningId]
+      properties:
+        action: {const: verifySinglePurchase}
+        warningId: {$ref: '#/components/schemas/Id'}
+    KeepDistinct:
+      type: object
+      additionalProperties: false
+      required: [action, receiptId, matchVersion]
+      properties:
+        action: {const: keepDistinct}
+        receiptId: {$ref: '#/components/schemas/Id'}
+        matchVersion: {$ref: '#/components/schemas/Revision'}
+    Decision:
+      oneOf:
+        - {$ref: '#/components/schemas/KeepTotal'}
+        - {$ref: '#/components/schemas/VerifySingle'}
+        - {$ref: '#/components/schemas/KeepDistinct'}
+    Posting:
+      type: object
+      additionalProperties: false
+      required: [receiptId, merchant, purchaseDate, amountCents, currency, category, confirmedVersion]
+      properties:
+        receiptId: {$ref: '#/components/schemas/Id'}
+        merchant: {type: string, minLength: 1, maxLength: 240}
+        purchaseDate: {$ref: '#/components/schemas/Date'}
+        amountCents: {$ref: '#/components/schemas/PositiveCents'}
+        currency: {const: BRL}
+        category: {type: string, minLength: 1, maxLength: 80}
+        confirmedVersion: {$ref: '#/components/schemas/Revision'}
+    Match:
+      type: object
+      additionalProperties: false
+      required: [receiptId, matchVersion, merchant, purchaseDate, amountCents]
+      properties:
+        receiptId: {$ref: '#/components/schemas/Id'}
+        matchVersion: {$ref: '#/components/schemas/Revision'}
+        merchant: {type: string, minLength: 1, maxLength: 240}
+        purchaseDate: {$ref: '#/components/schemas/Date'}
+        amountCents: {$ref: '#/components/schemas/PositiveCents'}
+    Review:
+      type: object
+      additionalProperties: false
+      required: [reviewVersion, purchase, category, categoryOrigin, suggestedCategory, provenance, checks, warnings, matches, decisions, canConfirm]
+      properties:
+        reviewVersion: {$ref: '#/components/schemas/Revision'}
+        purchase: {$ref: '#/components/schemas/Purchase'}
+        category: {type: string, minLength: 1, maxLength: 80}
+        categoryOrigin: {type: string, enum: [manual, exact, phrase, unmatched]}
+        suggestedCategory: {type: string, minLength: 1, maxLength: 80}
+        provenance: {type: array, items: {$ref: '#/components/schemas/Origin'}, maxItems: 5000, minItems: 0}
+        checks: {type: array, items: {$ref: '#/components/schemas/Check'}, maxItems: 502, minItems: 0}
+        warnings: {type: array, items: {$ref: '#/components/schemas/Warning'}, maxItems: 2000, minItems: 0}
+        matches: {type: array, items: {$ref: '#/components/schemas/Match'}, maxItems: 5000, minItems: 0}
+        decisions: {type: array, items: {$ref: '#/components/schemas/Decision'}, maxItems: 7000, minItems: 0}
+        canConfirm: {type: boolean}
+    Impact:
+      type: object
+      additionalProperties: false
+      required: [removedCents, stopsWork]
+      properties:
+        removedCents: {$ref: '#/components/schemas/Cents'}
+        stopsWork: {type: boolean}
+    Receipt:
+      type: object
+      additionalProperties: false
+      required: [tracking, sourceStatus, correctionOpen, deleteImpact]
+      properties:
+        tracking: {$ref: '#/components/schemas/Tracking'}
+        sourceStatus: {type: string, enum: [quarantined, available, rejected, expired]}
+        recordExpiresAt: {$ref: '#/components/schemas/Time'}
+        job: {$ref: '#/components/schemas/Job'}
+        evidence: {$ref: '#/components/schemas/Evidence'}
+        review: {$ref: '#/components/schemas/Review'}
+        posting: {$ref: '#/components/schemas/Posting'}
+        correctionOpen: {type: boolean}
+        deleteImpact: {$ref: '#/components/schemas/Impact'}
+    StartCorrection:
+      type: object
+      additionalProperties: false
+      required: [action]
+      properties:
+        action: {const: startCorrection}
+    CancelCorrection:
+      type: object
+      additionalProperties: false
+      required: [action]
+      properties:
+        action: {const: cancelCorrection}
+    RefreshCategory:
+      type: object
+      additionalProperties: false
+      required: [action]
+      properties:
+        action: {const: refreshCategory}
+    SaveDraft:
+      examples:
+        - {"action":"saveDraft","purchase":{"merchant":"Mercado Exemplo","purchaseDate":"2027-01-18","amountCents":"2890","currency":"BRL","lines":[{"lineId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","description":"Café","quantity":"1","unitPrice":"18.90","grossCents":"1890","discountCents":"0","netCents":"1890","canceled":false},{"lineId":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","description":"Arroz","quantity":"1","unitPrice":"12.00","grossCents":"1200","discountCents":"0","netCents":"1200","canceled":false}],"linesComplete":true,"adjustments":[{"kind":"discount","amountCents":"200","inLineTotals":false}],"paymentsCents":["5000"],"changeCents":"2110","paymentsComplete":true},"manualCategory":"Groceries"}
+      type: object
+      additionalProperties: false
+      required: [action, purchase]
+      properties:
+        action: {const: saveDraft}
+        purchase: {$ref: '#/components/schemas/Purchase'}
+        manualCategory: {type: string, minLength: 1, maxLength: 80}
+    Resolve:
+      examples:
+        - {"action":"resolve","decisions":[{"action":"keepDistinct","receiptId":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","matchVersion":"00000000000000000002"}]}
+      type: object
+      additionalProperties: false
+      required: [action, decisions]
+      properties:
+        action: {const: resolve}
+        decisions: {type: array, items: {$ref: '#/components/schemas/Decision'}, maxItems: 7000, minItems: 1}
+    Edit:
+      oneOf:
+        - {$ref: '#/components/schemas/StartCorrection'}
+        - {$ref: '#/components/schemas/CancelCorrection'}
+        - {$ref: '#/components/schemas/RefreshCategory'}
+        - {$ref: '#/components/schemas/SaveDraft'}
+        - {$ref: '#/components/schemas/Resolve'}
+    Confirmation:
+      examples:
+        - {"reviewVersion":"00000000000000000002","amountCents":"2890","category":"Groceries"}
+      type: object
+      additionalProperties: false
+      required: [reviewVersion, amountCents, category]
+      properties:
+        reviewVersion: {$ref: '#/components/schemas/Revision'}
+        amountCents: {$ref: '#/components/schemas/PositiveCents'}
+        category: {type: string, minLength: 1, maxLength: 80}
+    ConfirmationResult:
+      examples:
+        - {"acceptedVersion":"00000000000000000002","current":{"receiptId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","merchant":"Mercado Exemplo","purchaseDate":"2027-01-18","amountCents":"2890","currency":"BRL","category":"Groceries","confirmedVersion":"00000000000000000002"},"recordExpiresAt":"2027-02-17T12:30:00Z"}
+      type: object
+      additionalProperties: false
+      required: [acceptedVersion, current, recordExpiresAt]
+      properties:
+        acceptedVersion: {$ref: '#/components/schemas/Revision'}
+        current: {$ref: '#/components/schemas/Posting'}
+        recordExpiresAt: {$ref: '#/components/schemas/Time'}
+    Retry:
+      examples:
+        - {"failedGeneration":"00000000000000000001"}
+      type: object
+      additionalProperties: false
+      required: [failedGeneration]
+      properties:
+        failedGeneration: {$ref: '#/components/schemas/Revision'}
+    HistoryQuery:
+      examples:
+        - {"state":"processing","limit":25,"includeUndated":true}
+      type: object
+      additionalProperties: false
+      properties:
+        from: {$ref: '#/components/schemas/Date'}
+        to: {$ref: '#/components/schemas/Date'}
+        merchant: {type: string, minLength: 1, maxLength: 240}
+        category: {type: string, minLength: 1, maxLength: 80}
+        state: {$ref: '#/components/schemas/State'}
+        includeUndated: {type: boolean}
+        limit: {type: integer, minimum: 1, maximum: 100}
+        cursor: {type: string, minLength: 1, maxLength: 2048}
+    HistoryItem:
+      type: object
+      additionalProperties: false
+      required: [tracking, merchant, purchaseDate, category, amountCents]
+      properties:
+        tracking: {$ref: '#/components/schemas/Tracking'}
+        merchant: {oneOf: [{type: string, minLength: 1, maxLength: 240}, {type: 'null'}]}
+        purchaseDate: {oneOf: [{$ref: '#/components/schemas/Date'}, {type: 'null'}]}
+        category: {oneOf: [{type: string, minLength: 1, maxLength: 80}, {type: 'null'}]}
+        amountCents: {oneOf: [{$ref: '#/components/schemas/Cents'}, {type: 'null'}]}
+    HistoryPage:
+      type: object
+      additionalProperties: false
+      required: [items, count, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/HistoryItem'}, maxItems: 100, minItems: 0}
+        count: {type: integer, minimum: 0, maximum: 2147483647}
+        nextCursor: {oneOf: [{type: string, minLength: 1, maxLength: 2048}, {type: 'null'}]}
+    RuleKey:
+      type: object
+      additionalProperties: false
+      required: [kind, pattern]
+      properties:
+        kind: {type: string, enum: [exact, phrase]}
+        pattern: {type: string, minLength: 1, maxLength: 240}
+    Rule:
+      type: object
+      additionalProperties: false
+      required: [kind, pattern, category, enabled, position]
+      properties:
+        kind: {type: string, enum: [exact, phrase]}
+        pattern: {type: string, minLength: 1, maxLength: 240}
+        category: {type: string, minLength: 1, maxLength: 80}
+        enabled: {type: boolean}
+        position: {type: integer, minimum: 1, maximum: 1000}
+    Rules:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Rule'}, maxItems: 1000, minItems: 0}
+    CreateRule:
+      examples:
+        - {"action":"create","rule":{"kind":"phrase","pattern":"Mercado","category":"Groceries","enabled":true,"position":1}}
+      type: object
+      additionalProperties: false
+      required: [action, rule]
+      properties:
+        action: {const: create}
+        rule: {$ref: '#/components/schemas/Rule'}
+    ReplaceRule:
+      type: object
+      additionalProperties: false
+      required: [action, previous, rule]
+      properties:
+        action: {const: replace}
+        previous: {$ref: '#/components/schemas/RuleKey'}
+        rule: {$ref: '#/components/schemas/Rule'}
+    RemoveRule:
+      type: object
+      additionalProperties: false
+      required: [action, previous]
+      properties:
+        action: {const: remove}
+        previous: {$ref: '#/components/schemas/RuleKey'}
+    RuleEdit:
+      oneOf:
+        - {$ref: '#/components/schemas/CreateRule'}
+        - {$ref: '#/components/schemas/ReplaceRule'}
+        - {$ref: '#/components/schemas/RemoveRule'}
+    SummaryQuery:
+      examples:
+        - {"from":"2027-01-01","to":"2027-01-31"}
+      type: object
+      additionalProperties: false
+      required: [from, to]
+      properties:
+        from: {$ref: '#/components/schemas/Date'}
+        to: {$ref: '#/components/schemas/Date'}
+        merchant: {type: string, minLength: 1, maxLength: 240}
+        category: {type: string, minLength: 1, maxLength: 80}
+    EntryQuery:
+      type: object
+      additionalProperties: false
+      required: [from, to, snapshot]
+      properties:
+        from: {$ref: '#/components/schemas/Date'}
+        to: {$ref: '#/components/schemas/Date'}
+        merchant: {type: string, minLength: 1, maxLength: 240}
+        category: {type: string, minLength: 1, maxLength: 80}
+        snapshot: {type: string, minLength: 1, maxLength: 2048}
+        limit: {type: integer, minimum: 1, maximum: 100}
+        cursor: {type: string, minLength: 1, maxLength: 2048}
+    ExportQuery:
+      type: object
+      additionalProperties: false
+      required: [from, to, snapshot]
+      properties:
+        from: {$ref: '#/components/schemas/Date'}
+        to: {$ref: '#/components/schemas/Date'}
+        merchant: {type: string, minLength: 1, maxLength: 240}
+        category: {type: string, minLength: 1, maxLength: 80}
+        snapshot: {type: string, minLength: 1, maxLength: 2048}
+    CategoryTotal:
+      type: object
+      additionalProperties: false
+      required: [category, count, amountCents]
+      properties:
+        category: {type: string, minLength: 1, maxLength: 80}
+        count: {type: integer, minimum: 0, maximum: 2147483647}
+        amountCents: {$ref: '#/components/schemas/Cents'}
+    DayTotal:
+      type: object
+      additionalProperties: false
+      required: [date, count, amountCents]
+      properties:
+        date: {$ref: '#/components/schemas/Date'}
+        count: {type: integer, minimum: 0, maximum: 2147483647}
+        amountCents: {$ref: '#/components/schemas/Cents'}
+    Summary:
+      examples:
+        - {"from":"2027-01-01","to":"2027-01-31","count":2,"amountCents":"4000","currency":"BRL","byDay":[{"date":"2027-01-18","amountCents":"2890","count":1},{"date":"2027-01-23","amountCents":"1110","count":1}],"byCategory":[{"category":"Groceries","count":1,"amountCents":"2890"},{"category":"Transport","count":1,"amountCents":"1110"}],"snapshot":"synthetic-view-1"}
+      type: object
+      additionalProperties: false
+      required: [from, to, currency, count, amountCents, byCategory, byDay, snapshot]
+      properties:
+        from: {$ref: '#/components/schemas/Date'}
+        to: {$ref: '#/components/schemas/Date'}
+        currency: {const: BRL}
+        count: {type: integer, minimum: 0, maximum: 2147483647}
+        amountCents: {$ref: '#/components/schemas/Cents'}
+        byCategory: {type: array, items: {$ref: '#/components/schemas/CategoryTotal'}, maxItems: 5000, minItems: 0}
+        byDay: {type: array, items: {$ref: '#/components/schemas/DayTotal'}, maxItems: 5000, minItems: 0}
+        snapshot: {type: string, minLength: 1, maxLength: 2048}
+    EntryPage:
+      type: object
+      additionalProperties: false
+      required: [items, count, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Posting'}, maxItems: 100, minItems: 0}
+        count: {type: integer, minimum: 0, maximum: 2147483647}
+        nextCursor: {oneOf: [{type: string, minLength: 1, maxLength: 2048}, {type: 'null'}]}
+    Dispatch:
+      examples:
+        - {"version":1,"workRef":"synthetic-work","generation":"00000000000000000001","dispatchId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","correlationId":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
+      type: object
+      additionalProperties: false
+      required: [version, workRef, generation, dispatchId, correlationId]
+      properties:
+        version: {const: 1}
+        workRef: {type: string, minLength: 1, maxLength: 512}
+        generation: {$ref: '#/components/schemas/Revision'}
+        dispatchId: {$ref: '#/components/schemas/Id'}
+        correlationId: {$ref: '#/components/schemas/Id'}
+    Claim:
+      type: object
+      additionalProperties: false
+      required: [workRef, generation, claimId]
+      properties:
+        workRef: {type: string, minLength: 1, maxLength: 512}
+        generation: {$ref: '#/components/schemas/Revision'}
+        claimId: {$ref: '#/components/schemas/Id'}
+    Lease:
+      type: object
+      additionalProperties: false
+      required: [claim, expiresAt, attempt, action]
+      properties:
+        claim: {$ref: '#/components/schemas/Claim'}
+        expiresAt: {$ref: '#/components/schemas/Time'}
+        attempt: {type: integer, minimum: 1, maximum: 5}
+        action: {type: string, enum: [extract, poll]}
+        attemptId: {$ref: '#/components/schemas/Id'}
+        operationRef: {type: string, minLength: 1, maxLength: 256}
+    Proposal:
+      type: object
+      additionalProperties: false
+      required: [claim, purchase, evidence, flags]
+      properties:
+        claim: {$ref: '#/components/schemas/Claim'}
+        purchase: {$ref: '#/components/schemas/Purchase'}
+        evidence: {$ref: '#/components/schemas/Evidence'}
+        flags: {type: array, items: {$ref: '#/components/schemas/Flag'}, maxItems: 2000, minItems: 0}
+    Flag: {type: string, enum: [multiplePurchases, unsupportedCurrency, refund, serviceInvoice, ambiguousDate, ambiguousAmount, legibility]}
+    Failure:
+      type: object
+      additionalProperties: false
+      required: [claim, code]
+      properties:
+        claim: {$ref: '#/components/schemas/Claim'}
+        code: {type: string, enum: [corrupt, encrypted, unsafe, tooManyPages, pixelLimit, parserTimeout, memoryLimit, unsupported, temporary, throttled, quotaDenied, uncertain, resultTooLarge]}
+        retryAfterSeconds: {type: integer, minimum: 1, maximum: 86400}
+    Analyze:
+      type: object
+      additionalProperties: false
+      required: [action, claim, pages]
+      properties:
+        action: {const: analyze}
+        claim: {$ref: '#/components/schemas/Claim'}
+        pages: {type: integer, minimum: 1, maximum: 2}
+    FollowUp:
+      type: object
+      additionalProperties: false
+      required: [action, claim, attemptId]
+      properties:
+        action: {type: string, enum: [poll, deleteResult]}
+        claim: {$ref: '#/components/schemas/Claim'}
+        attemptId: {$ref: '#/components/schemas/Id'}
+    PermitRequest:
+      oneOf:
+        - {$ref: '#/components/schemas/Analyze'}
+        - {$ref: '#/components/schemas/FollowUp'}
+    Permit:
+      type: object
+      additionalProperties: false
+      required: [attemptId, permitId, expiresAt]
+      properties:
+        attemptId: {$ref: '#/components/schemas/Id'}
+        permitId: {$ref: '#/components/schemas/Id'}
+        expiresAt: {$ref: '#/components/schemas/Time'}
+        operationRef: {type: string, minLength: 1, maxLength: 256}
+    Accepted:
+      type: object
+      additionalProperties: false
+      required: [outcome, claim, permitId, attemptId, operationRef]
+      properties:
+        outcome: {const: accepted}
+        claim: {$ref: '#/components/schemas/Claim'}
+        permitId: {$ref: '#/components/schemas/Id'}
+        attemptId: {$ref: '#/components/schemas/Id'}
+        operationRef: {type: string, minLength: 1, maxLength: 256}
+    Observed:
+      type: object
+      additionalProperties: false
+      required: [outcome, claim, permitId, attemptId]
+      properties:
+        outcome: {type: string, enum: [rejected, unknown, pending, retrieved, deleted, failed]}
+        claim: {$ref: '#/components/schemas/Claim'}
+        permitId: {$ref: '#/components/schemas/Id'}
+        attemptId: {$ref: '#/components/schemas/Id'}
+    Observation:
+      oneOf:
+        - {$ref: '#/components/schemas/Accepted'}
+        - {$ref: '#/components/schemas/Observed'}
