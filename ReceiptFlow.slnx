@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="services/LocalAccess/LocalAccess.csproj" />
+  <Project Path="services/Receipts/Receipts.csproj" />
+  <Project Path="services/Processor/Processor.csproj" />
+  <Project Path="services/LocalAccess.Tests/LocalAccess.Tests.csproj" />
+</Solution>
