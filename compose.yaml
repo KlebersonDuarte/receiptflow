@@ -13,6 +13,7 @@ x-runtime: &runtime
   AzureWebJobsSecretStorageType: files
   AzureFunctionsJobHost__Logging__Console__IsEnabled: "true"
   RF_LOCAL: loopback-only
+  RF_JOBS: ${RF_JOBS:?Run node scripts/local.mjs}
   RF_PROCESSOR_KEY: ${RF_PROCESSOR_KEY:?Run node scripts/local.mjs}
 
 services:
@@ -34,13 +35,28 @@ services:
     volumes:
       - ./artifacts/Receipts:/home/site/wwwroot:ro
 
+  validator:
+    image: receiptflow-validator:local
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    memswap_limit: 512m
+    pids_limit: 12
+    restart: on-failure
+    volumes:
+      - validator-socket:/ipc
+
   processor:
     <<: *functions
+    depends_on: [storage, validator]
     environment:
       <<: *runtime
       AzureWebJobsStorage: ${RF_PROCESSOR_HOST}
     volumes:
       - ./artifacts/Processor:/home/site/wwwroot:ro
+      - validator-socket:/ipc:ro
 
   web:
     image: nginx:stable-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
@@ -58,3 +74,4 @@ networks:
     internal: true
 volumes:
   storage:
+  validator-socket:

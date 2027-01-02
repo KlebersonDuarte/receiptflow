@@ -56,6 +56,9 @@ aside button:hover,.profile:hover { background: #f0f6f0 }
 [aria-current="page"] { color: var(--pine); background: #e2f3eb }
 .account { margin-top: auto; border-top: 1px solid var(--line); padding: 22px 14px 0 }
 .account button { padding: 0 }
+aside button.add { background: var(--pine); color: white; justify-content: center; margin: -24px 0 }
+aside button.add:hover { background: #103f36 }
+#content { min-width: 0 }
 #content { width: min(100%,1360px); margin: 0 auto; padding: clamp(20px,4vw,56px) }
 .empty { min-height: 65vh; background: white; border: 1px solid var(--line); border-radius: 18px; margin-top: 32px }
 .empty .art { width: min(100%,205px) }
@@ -72,6 +75,7 @@ aside button:hover,.profile:hover { background: #f0f6f0 }
   .account { padding: 8px 0 0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap }
   .account button { width: auto }
   .account p { display: none }
+  aside button.add { margin: 0 }
   .empty { margin-top: 20px; min-height: 0; padding: 40px 16px }
   #content { padding: 24px 16px }
 }

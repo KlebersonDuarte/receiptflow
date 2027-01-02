@@ -1,4 +1,6 @@
 export type Owner = 'A' | 'B'
+export type Session = Awaited<ReturnType<typeof startSession>>
+export class SessionEnded extends Error {}
 
 export async function startSession(alias: Owner) {
   const response = await fetch('/api/local/session/' + alias, {
@@ -14,8 +16,14 @@ export async function startSession(alias: Owner) {
     expiresAt: Date.now() + expiresIn * 1000,
     async verify() {
       const result = await fetch('/api/local/workspace', { headers, cache: 'no-store' })
-      if (!result.ok || (await result.json()).owner !== alias) throw new Error('Owner unavailable')
+      if (!result.ok || (await result.json()).owner !== alias) throw new SessionEnded('Owner unavailable')
       return alias
+    },
+    async receipts(path = '', init: RequestInit = {}) {
+      return fetch('/api/v1/receipts' + path, {
+        ...init, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000),
+        headers: { ...init.headers, ...headers },
+      })
     },
     async close() {
       await fetch('/api/local/session', { method: 'DELETE', headers, keepalive: true })

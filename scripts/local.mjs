@@ -8,7 +8,7 @@ const command = process.argv[2]
 const base = 'http://127.0.0.1:4400'
 const env = { ...process.env, RF_PROCESSOR_KEY: randomBytes(32).toString('hex') }
 const accounts = []
-for (const name of ['receipts_host', 'processor_host', 'business']) {
+for (const name of ['receipts_host', 'processor_host', 'business', 'jobs']) {
   const account = 'rf' + name.replace('_', '')
   const key = randomBytes(64).toString('base64')
   accounts.push(account + ':' + key)
@@ -55,7 +55,9 @@ if (command === 'up') {
 } else if (command === 'down') {
   compose('down')
 } else if (command === 'pull') {
-  compose('pull')
+  compose('pull', 'storage', 'web', 'processor', 'receipts')
+  const build = spawnSync('docker', ['build', '-t', 'receiptflow-validator:local', 'parser'], { stdio: 'inherit' })
+  if (build.status !== 0) process.exit(build.status ?? 1)
 } else if (command === 'check') {
   await ready()
 } else {

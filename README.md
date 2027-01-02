@@ -2,7 +2,7 @@
 
 ReceiptFlow is a portfolio project for reviewing Brazilian retail receipts and tracking confirmed spending in BRL. Its central question is simple. **Which line on the receipt supports the amount you are about to record?**
 
-> **D1 · Local workspace.** Sign in as one of two synthetic owners and explore the empty workspace. Receipt intake, extraction, financial operations and cloud deployment are later milestones. Use synthetic documents only.
+> **D2 · Durable intake.** Upload a synthetic JPEG, PNG or PDF, track it in Receipts and review the effect of deletion. Extraction, source viewing, purchase confirmation and cloud deployment are later milestones. Use synthetic documents only.
 
 ## Run the local workspace
 
@@ -18,7 +18,13 @@ npm.cmd run build --prefix web
 node scripts/local.mjs up
 ```
 
-Open [ReceiptFlow](http://127.0.0.1:4400). Choose **Owner A**, navigate to Receipts, sign out and switch to **Owner B**. The second workspace starts at Overview. Reloading clears the in-memory session. A local profile is a demo identity. Anyone with access to this machine can choose either profile.
+Open [ReceiptFlow](http://127.0.0.1:4400). Choose **Owner A** and **Add receipt**. Select a synthetic sample, check its name and size, then upload it. Refresh, sign back in and open **Receipts**. Uploading identical bytes reuses the reference. Owner B gets an independent reference. Reloading clears the in-memory session. Anyone with access to this machine can choose either demo profile.
+
+Generate three independent development samples in `artifacts/demo` with the Python environment described below. Keep the evaluation holdout separate.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/demo-receipt.py
+```
 
 The launch script checks port 4400, creates fresh local keys and starts the `receiptflow-local` Compose project without pulling images. Only Nginx joins the gateway network and publishes the loopback port. Receipts and Processor run in separate Functions hosts on an internal network. Azurite uses separate accounts for each host and the business store. No Azure credentials or subscription are needed.
 
@@ -31,11 +37,38 @@ npm.cmd run e2e --prefix web
 node scripts/local.mjs down
 ```
 
-Expect 200 from readiness and 401 from the unsigned workspace request. Readiness requires Processor to reach Receipts, initialize the private container, queue and table in Azurite and be denied owner access. The local routes are for the demo harness only. The proposed `/api/v1` contract has no live receipt operations in D1.
+Expect 200 from readiness and 401 from the unsigned workspace request. Readiness checks Processor access to Receipts, initialization of private storage and denial of owner access to Processor. The local routes are for the demo harness only. Readiness does not exercise the parser.
 
 Use `down` before rebuilding or restarting. It stops the project services and retains their dedicated volume. Reuse the published files and cached images with `up` for an offline start. Never publish the development Compose configuration to a hosted runtime. Keep expanded Compose configuration and local secrets out of logs and tickets.
 
 The local bearer sessions expire after 30 minutes. Signing out revokes the current session and switching accounts clears the active view. Closing a page drops the browser's token and attempts revocation. Only the local launcher provides the worker identity. Do not use these identities with real data.
+
+## Verify durable intake
+
+Run these checks with the stack running. The recovery test launches and removes a disposable Azurite instance with a test clock. The parser test takes at least 30 seconds. Playwright temporarily pauses the local Processor and resumes it during the tracking test.
+
+```powershell
+node scripts/test-recovery.mjs
+Get-Content -Raw scripts/check-parser.py | docker exec -i receiptflow-local-validator-1 python -B -
+npm.cmd run e2e --prefix web
+```
+
+For manual checks, use the generated sample and a demo session. Repeat the upload to compare HTTP 202 and 200. Use the returned receipt ID with GET. DELETE requires the current strong ETag from that GET.
+
+```powershell
+$api = 'http://127.0.0.1:4400/api'
+$session = curl.exe -fsS -X POST -H 'X-ReceiptFlow-Local: 1' "$api/local/session/A" | ConvertFrom-Json
+$auth = "Authorization: Bearer $($session.token)"
+curl.exe -i -H $auth -H 'Content-Type: image/png' --data-binary '@artifacts/demo/sample.png' "$api/v1/receipts"
+curl.exe -i -H $auth -H 'Content-Type: application/json' --data '{}' "$api/v1/receipts/search"
+```
+
+### Runtime boundaries
+
+- Receipts stages up to 4,000,000 bytes privately. A single owner-partition transaction commits a receipt, exact-file marker, job, wake, 24-hour expiry and revision guard. Deletion revokes reads immediately. A 15-second sweep reclaims staged or retired objects and redispatches unclaimed work after 30 seconds.
+- Processor reads a dedicated queue. A claim lasts 45 seconds with renewals every 15 seconds. At most five attempts are admitted. Stale claims cannot read or complete work. Processor has no business store credentials.
+- A non-root validator runs without networking, cloud credentials or a writable root filesystem. A Unix socket carries private input and a bounded result code. Each document gets a separate process with a 30-second timeout and a 512 MiB address-space limit under a 512 MiB container cap. Linux cgroup v2 memory and swap controls are required. Missing isolation blocks validation. PDF pages render at 144 dpi with a two-page and 25-million-pixel per-page limit. Encrypted PDFs, actions and links are rejected.
+- The local validation handoff reports `needsReview` with job code `validated`. The UI shows **File validated**. There are no extracted fields, original downloads, postings or OCR calls yet. All records are undated. Leave **Include undated** checked to see them with a date range. A changed snapshot invalidates pagination. History refreshes every two seconds while visible.
 
 ## Prepare the evaluation documents
 
