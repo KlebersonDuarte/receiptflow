@@ -61,7 +61,7 @@ public sealed class Workspace(LocalSessions sessions, StorageProbe storage, ILog
         }
     }
 
-    private static string? Bearer(HttpRequestData request)
+    internal static string? Bearer(HttpRequestData request)
     {
         if (!request.Headers.TryGetValues("Authorization", out var values)) return null;
         var headers = values.ToArray();

@@ -6,24 +6,25 @@ namespace ReceiptFlow.Receipts;
 
 public sealed class StorageProbe
 {
-    private readonly TableClient table;
-    private readonly BlobContainerClient container;
-    private readonly QueueClient queue;
+    internal TableClient Table { get; }
+    internal BlobContainerClient Container { get; }
+    internal QueueClient Queue { get; }
 
     public StorageProbe()
     {
         var connection = Environment.GetEnvironmentVariable("RF_LOCAL_STORAGE")
             ?? throw new InvalidOperationException("Missing local storage.");
-        table = new TableClient(connection, "ReceiptFlowData");
-        container = new BlobContainerClient(connection, "receiptflow-private");
-        queue = new QueueClient(connection, "receiptflow-work");
+        Table = new TableClient(connection, "ReceiptFlowData");
+        Container = new BlobContainerClient(connection, "receiptflow-private");
+        Queue = new QueueClient(Environment.GetEnvironmentVariable("RF_JOBS")
+            ?? throw new InvalidOperationException("Missing work queue."), "receiptflow-work");
     }
 
     public async Task InitializeAsync(CancellationToken cancellation)
     {
         await Task.WhenAll(
-            table.CreateIfNotExistsAsync(cancellation),
-            container.CreateIfNotExistsAsync(cancellationToken: cancellation),
-            queue.CreateIfNotExistsAsync(cancellationToken: cancellation));
+            Table.CreateIfNotExistsAsync(cancellation),
+            Container.CreateIfNotExistsAsync(cancellationToken: cancellation),
+            Queue.CreateIfNotExistsAsync(cancellationToken: cancellation));
     }
 }

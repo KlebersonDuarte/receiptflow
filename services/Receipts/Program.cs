@@ -8,4 +8,6 @@ var key = LocalEnvironment.RequireProcessorKey(Environment.GetEnvironmentVariabl
 var builder = FunctionsApplication.CreateBuilder(args);
 builder.Services.AddSingleton(new LocalSessions(key, TimeProvider.System));
 builder.Services.AddSingleton<StorageProbe>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<ReceiptStore>();
 builder.Build().Run();
