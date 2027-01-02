@@ -39,7 +39,7 @@ The local bearer sessions expire after 30 minutes. Signing out revokes the curre
 
 ## Prepare the evaluation documents
 
-Use the same project environment as the contract checks below. Keep the [holdout](evaluation/README.md) separate from development samples.
+Use the same project environment as the contract checks below. Keep the [holdout](evaluation/README.md) separate from development samples. Windows is the reference renderer. On other platforms run the portable pytest checks and skip the reference render command.
 
 ```powershell
 python -m venv .venv
