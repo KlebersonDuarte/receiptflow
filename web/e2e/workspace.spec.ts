@@ -48,7 +48,7 @@ for (const width of [320, 390, 768, 1440, 1920]) {
     await page.getByRole('button', { name: 'Owner A' }).click()
     await expect(page.getByRole('heading', { name: 'Overview' })).toBeFocused()
     await page.getByRole('button', { name: 'View receipts' }).click()
-    await expect(page.getByText('No receipts yet')).toBeVisible()
+    await expect(page.getByText(/Last updated/)).toBeVisible()
     for (const name of ['Reports', 'Category rules']) {
       await page.getByRole('button', { name }).press('Enter')
       await expect(page.getByRole('heading', { name, exact: true })).toBeFocused()

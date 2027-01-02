@@ -3,11 +3,12 @@ import { nextTick, onMounted, onUnmounted, ref } from 'vue'
 import Icon from './Icon.vue'
 import Brand from './Brand.vue'
 import ReceiptArt from './ReceiptArt.vue'
-import { startSession, type Owner } from './session'
+import { SessionEnded, startSession, type Owner } from './session'
+import Intake from './Intake.vue'
 
 const sections = [
   { name: 'Overview', icon: 'overview', title: 'No confirmed spending', detail: 'Confirmed purchases will appear here, grouped by date and category.' },
-  { name: 'Receipts', icon: 'receipts', title: 'No receipts yet', detail: 'Receipt uploads are coming in the next delivery. Only synthetic documents will be accepted.' },
+  { name: 'Receipts', icon: 'receipts', title: '', detail: '' },
   { name: 'Reports', icon: 'reports', title: 'No purchases to report', detail: 'Monthly totals and CSV exports will be available after purchase confirmation is added.' },
   { name: 'Category rules', icon: 'rules', title: 'No category rules yet', detail: 'Merchant and phrase rules will suggest categories for new receipts.' },
 ] as const
@@ -62,7 +63,7 @@ function refresh() {
   const session = active
   if (!session || document.hidden) return
   if (Date.now() >= session.expiresAt) return expire()
-  void session.verify().catch(() => { if (session === active) expire() })
+  void session.verify().catch(error => { if (session === active && error instanceof SessionEnded) expire() })
 }
 onMounted(() => {
   window.addEventListener('pagehide', leave)
@@ -101,6 +102,7 @@ onUnmounted(() => {
     <a class="skip" href="#content">Skip to content</a>
     <aside>
       <Brand />
+      <button class="add" @click="navigate(4)"><span aria-hidden="true">＋</span> Add receipt</button>
       <nav aria-label="Workspace">
         <button v-for="(item,index) in sections" :key="item.name"
           :aria-current="selected === index ? 'page' : undefined" @click="navigate(index)">
@@ -114,8 +116,10 @@ onUnmounted(() => {
       </div>
     </aside>
     <main id="content">
-      <h1 ref="heading" tabindex="-1">{{ sections[selected].name }}</h1>
-      <div class="empty">
+      <h1 ref="heading" tabindex="-1">{{ selected === 4 ? 'Add a receipt' : sections[selected].name }}</h1>
+      <Intake v-if="active && (selected === 1 || selected === 4)" :session="active"
+        :upload="selected === 4" @history="navigate(1)" @expired="expire" />
+      <div v-else class="empty">
         <ReceiptArt />
         <h2>{{ sections[selected].title }}</h2>
         <p>{{ sections[selected].detail }}</p>
