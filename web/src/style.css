@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+:root {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: #142d29;
+  background: #f5f7f4;
+  font-variant-numeric: tabular-nums;
+  --pine: #114d40;
+  --line: #dce4df;
+}
+button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  cursor: pointer;
+  min-height: 46px;
+  border-radius: 10px;
+  font-weight: 600;
+  transition: background 150ms;
+}
+button:disabled { cursor: wait; opacity: .6 }
+:focus-visible { outline: 3px solid #11684f; outline-offset: 4px }
+h1:focus { outline: none }
+h1,h2,.brand { font-weight: 700; line-height: 1.2; letter-spacing: -.035em }
+h1 { font-size: clamp(1.6rem, 3vw, 2.25rem) }
+h2 { font-size: clamp(1.35rem, 2.4vw, 2rem) }
+p { color: #516660; line-height: 1.55 }
+.brand { font-size: 23px }
+.welcome {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100dvh;
+  background: white;
+}
+.intro,.sample,.empty { display: flex; flex-direction: column }
+.intro { padding: clamp(24px, 5vw, 88px); gap: 44px }
+.chooser { width: min(100%, 430px); margin: auto }
+.eyebrow { color: #11684f; text-transform: uppercase; letter-spacing: .12em; font-size: .78rem; font-weight: 700; margin-bottom: 12px }
+.chooser h1 + p { margin: 14px 0 32px }
+.profile { border: 1px solid #7d9089; width: 100%; padding: 16px; margin-bottom: 16px; font-size: 18px }
+.profile span { background: #e2f3eb; color: var(--pine); border-radius: 50%; line-height: 44px; width: 44px }
+.profile + .profile span { background: #edf0fc; color: #405487 }
+.sample,.empty { align-items: center; justify-content: center; text-align: center; padding: 32px }
+.sample { color: white; background: radial-gradient(#ffffff18 1px, transparent 1px) 0 0 / 20px 20px, #103f36 }
+.sample p { color: #daebe3; font-size: 18px }
+.art { width: min(100%, 390px); margin-bottom: 32px }
+.sample p,.empty p { max-width: 420px; margin-top: 14px }
+.skip { position: fixed; top: -100px; left: 12px; background: white; padding: 10px; z-index: 1 }
+.skip:focus { top: 10px }
+.shell { display: grid; grid-template-columns: 238px 1fr; min-height: 100dvh }
+aside { display: flex; flex-direction: column; background: white; border-right: 1px solid var(--line); padding: 30px 16px; gap: 54px }
+aside .brand { padding-left: 8px }
+aside button { width: 100%; padding-inline: 14px; justify-content: flex-start; color: #516660; margin-block: 6px }
+aside button:hover,.profile:hover { background: #f0f6f0 }
+[aria-current="page"] { color: var(--pine); background: #e2f3eb }
+.account { margin-top: auto; border-top: 1px solid var(--line); padding: 22px 14px 0 }
+.account button { padding: 0 }
+#content { width: min(100%,1360px); margin: 0 auto; padding: clamp(20px,4vw,56px) }
+.empty { min-height: 65vh; background: white; border: 1px solid var(--line); border-radius: 18px; margin-top: 32px }
+.empty .art { width: min(100%,205px) }
+.primary { margin-top: 24px; background: var(--pine); color: white; padding: 0 22px }
+.primary:hover { background: #103f36 }
+@media (max-width: 800px) {
+  .welcome,.shell { display: block }
+  .intro { min-height: 100dvh; padding: 24px }
+  .sample { display: none }
+  aside { padding: 16px; gap: 14px; border-bottom: 1px solid var(--line) }
+  aside .brand { padding-left: 0 }
+  nav { display: grid; grid-template-columns: 1fr 1fr; gap: 4px }
+  aside button { font-size: 14px; padding: 6px; margin: 0; gap: 6px; justify-content: center }
+  .account { padding: 8px 0 0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap }
+  .account button { width: auto }
+  .account p { display: none }
+  .empty { margin-top: 20px; min-height: 0; padding: 40px 16px }
+  #content { padding: 24px 16px }
+}
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none }
+}

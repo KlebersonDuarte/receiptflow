@@ -1,0 +1,60 @@
+name: receiptflow-local
+
+x-functions: &functions
+  image: mcr.microsoft.com/azure-functions/dotnet-isolated:4-dotnet-isolated10.0@sha256:22116d559eddcff06e0e2e42e2db83016bc6db6ffa3031b133ce377973db262d
+  depends_on:
+    - storage
+  networks: [workspace]
+
+x-runtime: &runtime
+  AzureWebJobsScriptRoot: /home/site/wwwroot
+  FUNCTIONS_WORKER_RUNTIME: dotnet-isolated
+  AZURE_FUNCTIONS_ENVIRONMENT: Development
+  AzureWebJobsSecretStorageType: files
+  AzureFunctionsJobHost__Logging__Console__IsEnabled: "true"
+  RF_LOCAL: loopback-only
+  RF_PROCESSOR_KEY: ${RF_PROCESSOR_KEY:?Run node scripts/local.mjs}
+
+services:
+  storage:
+    image: mcr.microsoft.com/azure-storage/azurite@sha256:c26024d62bf4a5b88a40968afd217234c00e1fc9a4790dc6105d1ca7979f6eec
+    networks: [workspace]
+    command: azurite --silent --disableTelemetry --disableProductStyleUrl --skipApiVersionCheck --location /data --blobHost 0.0.0.0 --queueHost 0.0.0.0 --tableHost 0.0.0.0
+    environment:
+      AZURITE_ACCOUNTS: ${RF_STORAGE_ACCOUNTS}
+    volumes:
+      - storage:/data
+
+  receipts:
+    <<: *functions
+    environment:
+      <<: *runtime
+      AzureWebJobsStorage: ${RF_RECEIPTS_HOST}
+      RF_LOCAL_STORAGE: ${RF_BUSINESS}
+    volumes:
+      - ./artifacts/Receipts:/home/site/wwwroot:ro
+
+  processor:
+    <<: *functions
+    environment:
+      <<: *runtime
+      AzureWebJobsStorage: ${RF_PROCESSOR_HOST}
+    volumes:
+      - ./artifacts/Processor:/home/site/wwwroot:ro
+
+  web:
+    image: nginx:stable-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+    depends_on: [receipts, processor]
+    networks: [gateway, workspace]
+    ports:
+      - "127.0.0.1:4400:80"
+    volumes:
+      - ./web/dist:/usr/share/nginx/html:ro
+      - ./local/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+
+networks:
+  gateway: {}
+  workspace:
+    internal: true
+volumes:
+  storage:
