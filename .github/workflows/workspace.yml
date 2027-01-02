@@ -1,0 +1,58 @@
+name: Local workspace
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  workspace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Test and publish the isolated workers
+        run: |
+          dotnet test ReceiptFlow.slnx -c Release
+          dotnet publish services/Receipts -c Release --no-restore -o artifacts/Receipts -p:UseAppHost=false
+          dotnet publish services/Processor -c Release --no-restore -o artifacts/Processor -p:UseAppHost=false
+      - name: Check browser code
+        run: |
+          npm ci --prefix web
+          npm test --prefix web
+          npm run build --prefix web
+      - name: Verify the local boundary
+        run: |
+          node scripts/local.mjs pull
+          node scripts/local.mjs up
+          npm run e2e --prefix web
+      - name: Stop the test stack
+        if: always()
+        run: node scripts/local.mjs down
+
+  fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Reproduce the labeled holdout
+        run: |
+          python -m pip install --only-binary=:all: -r evaluation/requirements.txt
+          python -m pytest evaluation -q
