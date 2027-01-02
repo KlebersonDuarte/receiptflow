@@ -36,7 +36,9 @@ jobs:
       - name: Verify the local boundary
         run: |
           node scripts/local.mjs pull
+          node scripts/test-recovery.mjs
           node scripts/local.mjs up
+          docker exec -i receiptflow-local-validator-1 python -B - < scripts/check-parser.py
           npm run e2e --prefix web
       - name: Stop the test stack
         if: always()
